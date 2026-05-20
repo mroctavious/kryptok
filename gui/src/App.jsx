@@ -25,6 +25,15 @@ const kcConfig = {
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'kryptok-gui',
 };
 
+function profileFromToken(kc) {
+  const parsed = kc.tokenParsed || {};
+  return {
+    username: parsed.preferred_username || parsed.name || parsed.email || parsed.sub || 'session',
+    email: parsed.email || null,
+    sub: parsed.sub || null,
+  };
+}
+
 function App() {
   const kcRef = useRef(null);
   const [auth, setAuth] = useState({ ready: false, authenticated: false, token: null, profile: null });
@@ -39,18 +48,50 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [recoverFile, setRecoverFile] = useState(null);
-  const [shareList, setShareList] = useState('');
 
   useEffect(() => {
+    let mounted = true;
     const kc = new Keycloak(kcConfig);
     kcRef.current = kc;
-    kc.init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false }).then(async (authenticated) => {
-      let profile = null;
-      if (authenticated) {
-        profile = await kc.loadUserProfile();
+
+    async function publish(nextAuthenticated = Boolean(kc.authenticated)) {
+      if (!mounted) return;
+      if (!nextAuthenticated) {
+        setAuth({ ready: true, authenticated: false, token: null, profile: null });
+        return;
       }
-      setAuth({ ready: true, authenticated, token: kc.token || null, profile });
+      let profile = profileFromToken(kc);
+      try {
+        const loaded = await kc.loadUserProfile();
+        profile = { ...profile, ...loaded, username: loaded.username || profile.username };
+      } catch {
+        // The JWT is enough for Kryptok. Profile loading can fail depending on realm client settings.
+      }
+      if (mounted) {
+        setAuth({ ready: true, authenticated: true, token: kc.token || null, profile });
+      }
+    }
+
+    kc.onAuthSuccess = () => publish(true);
+    kc.onAuthRefreshSuccess = () => publish(Boolean(kc.authenticated));
+    kc.onAuthLogout = () => publish(false);
+    kc.onTokenExpired = () => {
+      kc.updateToken(30).then(() => publish(Boolean(kc.authenticated))).catch(() => publish(false));
+    };
+
+    kc.init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false }).then((authenticated) => {
+      publish(authenticated);
     }).catch(() => setAuth({ ready: true, authenticated: false, token: null, profile: null }));
+
+    const timer = window.setInterval(() => {
+      if (!kc.authenticated) return;
+      kc.updateToken(60).then(() => publish(Boolean(kc.authenticated))).catch(() => publish(false));
+    }, 30000);
+
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -65,11 +106,11 @@ function App() {
   }, [auth.token]);
 
   async function login() {
-    await kcRef.current?.login();
+    await kcRef.current?.login({ redirectUri: window.location.origin });
   }
 
   async function logout() {
-    await kcRef.current?.logout();
+    await kcRef.current?.logout({ redirectUri: window.location.origin });
   }
 
   async function refreshStatus(id = opId) {
@@ -78,7 +119,6 @@ function App() {
     if (!res.ok) return;
     const data = await res.json();
     setTx(data);
-    setShareList((data.allowed_subjects || []).join(', '));
     if (data.state === 'Done') {
       await loadImage(id);
     }
@@ -142,7 +182,7 @@ function App() {
 
   async function saveShares() {
     if (!opId) return;
-    const allowed_subjects = shareList.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
+    const allowed_subjects = allowed.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
     const res = await fetch(`${apiBase}/v1/tokenizations/${opId}/shares`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
@@ -158,6 +198,7 @@ function App() {
   }
 
   const status = tx?.state || 'Idle';
+  const username = auth.profile?.username || auth.profile?.email || 'session';
 
   return (
     <main className="shell">
@@ -170,11 +211,11 @@ function App() {
           {auth.authenticated ? (
             <>
               <UserRound size={18} />
-              <span>{auth.profile?.username || auth.profile?.email || 'session'}</span>
+              <span>{username}</span>
               <button className="iconButton" onClick={logout} title="Logout"><LogOut size={18} /></button>
             </>
           ) : (
-            <button className="primary compact" onClick={login}><LogIn size={18} />Login</button>
+            <button className="primary compact" onClick={login} disabled={!auth.ready}><LogIn size={18} />Login</button>
           )}
         </div>
       </header>
@@ -188,21 +229,28 @@ function App() {
           <span className="label">Operation</span>
           <strong>{opId || 'none'}</strong>
         </div>
+        <div>
+          <span className="label">Session</span>
+          <strong>{auth.authenticated ? username : 'anonimo'}</strong>
+        </div>
         <button className="iconButton" onClick={() => refreshStatus()} title="Refresh"><RefreshCw size={18} /></button>
       </section>
 
-      <section className="grid">
-        <form className="panel" onSubmit={submitUpload}>
-          <h2><FileKey2 size={20} />Tokenize</h2>
+      <section className="workflowGrid">
+        <form className="panel tokenizePanel" onSubmit={submitUpload}>
+          <h2><FileKey2 size={20} />Tokenizar</h2>
+          <label className="fieldLabel">Archivo</label>
           <label className="drop">
             <Upload size={28} />
             <input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-            <span>{file?.name || 'Select file'}</span>
+            <span>{file?.name || 'Seleccionar archivo'}</span>
           </label>
+          <label className="fieldLabel">Modo</label>
           <div className="segmented">
             <button type="button" className={mode === 'anonimo' ? 'active' : ''} onClick={() => setMode('anonimo')}>Anonimo</button>
             <button type="button" className={mode === 'private' ? 'active' : ''} onClick={() => setMode('private')} disabled={!auth.authenticated}><Lock size={15} />Privado</button>
           </div>
+          <label className="fieldLabel">TTL</label>
           <div className="row">
             <input type="number" min="1" value={ttlValue} onChange={(e) => setTtlValue(e.target.value)} />
             <select value={ttlUnit} onChange={(e) => setTtlUnit(e.target.value)}>
@@ -213,31 +261,44 @@ function App() {
             </select>
           </div>
           {mode === 'private' && (
-            <textarea value={allowed} onChange={(e) => setAllowed(e.target.value)} placeholder="alice, bob, user-sub" />
+            <div className="privateShareBlock">
+              <label className="fieldLabel">Compartir</label>
+              <textarea value={allowed} onChange={(e) => setAllowed(e.target.value)} placeholder="alice, bob, user-sub" />
+              {opId && (
+                <button type="button" className="secondaryAction" disabled={!auth.authenticated} onClick={saveShares}><Share2 size={18} />Guardar permisos</button>
+              )}
+            </div>
           )}
-          <button className="primary" disabled={busy || !file}><KeyRound size={18} />Tokenize</button>
+          <button className="primary" disabled={busy || !file}><KeyRound size={18} />Tokenizar</button>
         </form>
 
+        <form className="panel recoverPanel" onSubmit={recover}>
+          <h2><ImageUp size={20} />Destokenizar</h2>
+          <label className="fieldLabel">Imagen token</label>
+          <label className="drop largeDrop">
+            <ImageUp size={42} />
+            <input type="file" accept="image/*" onChange={(e) => setRecoverFile(e.target.files?.[0] || null)} />
+            <span>{recoverFile?.name || 'Seleccionar imagen'}</span>
+          </label>
+          <button className="primary recoverAction" disabled={busy || !recoverFile}><Download size={18} />Destokenizar</button>
+        </form>
+      </section>
+
+      <section className="secondaryGrid">
         <section className="panel preview">
-          <h2><Eye size={20} />Carrier</h2>
+          <h2><Eye size={20} />Imagen generada</h2>
           {imageUrl ? <img src={imageUrl} alt="Kryptok token carrier" /> : <div className="emptyImage"><ImageUp size={42} /></div>}
-          {imageUrl && <a className="primary" href={imageUrl} download={`kryptok-${opId}.png`}><Download size={18} />Download PNG</a>}
+          {imageUrl && <a className="primary" href={imageUrl} download={`kryptok-${opId}.png`}><Download size={18} />Descargar PNG</a>}
         </section>
 
-        <form className="panel" onSubmit={recover}>
-          <h2><ImageUp size={20} />Recover</h2>
-          <label className="drop">
-            <ImageUp size={28} />
-            <input type="file" accept="image/*" onChange={(e) => setRecoverFile(e.target.files?.[0] || null)} />
-            <span>{recoverFile?.name || 'Select image'}</span>
-          </label>
-          <button className="primary" disabled={busy || !recoverFile}><Download size={18} />Recover file</button>
-        </form>
-
-        <section className="panel">
-          <h2><Share2 size={20} />Shares</h2>
-          <textarea value={shareList} onChange={(e) => setShareList(e.target.value)} placeholder="alice, bob, user-sub" />
-          <button className="primary" disabled={!auth.authenticated || !opId} onClick={saveShares}><Share2 size={18} />Save shares</button>
+        <section className="panel operationPanel">
+          <h2><Shield size={20} />Operacion</h2>
+          <div className="metricList">
+            <div><span className="label">Modo</span><strong>{tx?.mode || mode}</strong></div>
+            <div><span className="label">Archivo</span><strong>{tx?.original_filename || file?.name || 'pendiente'}</strong></div>
+            <div><span className="label">Expira</span><strong>{tx?.expires_at_epoch ? new Date(tx.expires_at_epoch).toLocaleString() : `${ttlValue} ${ttlUnit}`}</strong></div>
+          </div>
+          <button className="secondaryAction" disabled={!opId} onClick={() => refreshStatus()}><RefreshCw size={18} />Actualizar estado</button>
         </section>
       </section>
 
@@ -247,4 +308,3 @@ function App() {
 }
 
 createRoot(document.getElementById('root')).render(<App />);
-
