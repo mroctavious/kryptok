@@ -28,7 +28,9 @@ class HttpResult:
 
 
 def request(method: str, url: str, body: bytes | None = None, headers: dict[str, str] | None = None) -> HttpResult:
-    req = Request(url, data=body, headers=headers or {}, method=method)
+    request_headers = {"User-Agent": "KryptokSmoke/1.0", "Accept": "*/*"}
+    request_headers.update(headers or {})
+    req = Request(url, data=body, headers=request_headers, method=method)
     try:
         with urlopen(req, timeout=20) as resp:
             return HttpResult(resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read())

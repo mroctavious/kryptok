@@ -16,10 +16,17 @@
       "directAccessGrantsEnabled": true,
       "protocol": "openid-connect",
       "redirectUris": [
-        "http://localhost:3000/*"
+        "http://localhost:3000/*",
+        "http://localhost:8088/gui/*",
+        "http://kryptok.org/gui/*",
+        "https://kryptok.org/gui/*",
+        "https://kryptok.org/*"
       ],
       "webOrigins": [
-        "http://localhost:3000"
+        "http://localhost:3000",
+        "http://localhost:8088",
+        "http://kryptok.org",
+        "https://kryptok.org"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256"
@@ -59,4 +66,3 @@
     }
   ]
 }
-

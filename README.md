@@ -47,6 +47,8 @@ Usuarios de prueba del realm importado:
 6. `kryptok-stego` reclama `Tokenized`, genera una imagen portadora, esconde el token y guarda la imagen en la transaccion.
 7. Para recuperar, el usuario sube solo la imagen. La API extrae el token, valida permisos y reconstruye el archivo.
 
+Los diagramas de arquitectura y maquina de estados estan en [docs/architecture.md](docs/architecture.md).
+
 ## Modos
 
 - `anonimo`: cualquiera con la imagen puede recuperar el archivo mientras no expire.

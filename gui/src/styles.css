@@ -14,11 +14,11 @@ body {
   min-width: 320px;
   min-height: 100vh;
   background:
-    radial-gradient(circle at 10% 0%, rgba(0, 255, 174, 0.14), transparent 28rem),
-    radial-gradient(circle at 94% 12%, rgba(58, 177, 255, 0.12), transparent 24rem),
-    linear-gradient(135deg, #050807 0%, #0b1511 45%, #10100b 100%);
-  background-size: 130% 130%, 140% 140%, 100% 100%;
-  animation: ambientShift 18s ease-in-out infinite alternate;
+    linear-gradient(135deg, rgba(6, 18, 15, 0.96) 0%, rgba(7, 13, 18, 0.96) 55%, rgba(13, 14, 8, 0.96) 100%),
+    repeating-linear-gradient(90deg, rgba(94, 255, 196, 0.04) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(0deg, rgba(91, 207, 255, 0.035) 0 1px, transparent 1px 64px);
+  background-size: 100% 100%, 128px 128px, 128px 128px;
+  animation: gridDrift 20s linear infinite;
 }
 
 button,
@@ -36,10 +36,12 @@ textarea {
 
 .topbar,
 .statusBand,
-.panel {
+.panel,
+.toolTabs {
   border: 1px solid rgba(92, 255, 190, 0.22);
   background: rgba(7, 18, 14, 0.82);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(10px);
 }
 
 .topbar {
@@ -49,15 +51,18 @@ textarea {
   align-items: center;
   padding: 0 20px;
   border-radius: 8px;
+  animation: panelRise 480ms ease both;
 }
 
 .brand,
 .identity,
 h2,
 .primary,
+.secondaryAction,
 .statusBand,
 .drop,
-.segmented button {
+.segmented button,
+.toolTabs button {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -80,6 +85,7 @@ h2,
   padding: 14px 16px;
   justify-content: space-between;
   gap: 12px;
+  animation: panelRise 520ms ease both;
 }
 
 .statusBand > div {
@@ -108,19 +114,53 @@ h2,
   color: #effff9;
 }
 
-.workflowGrid,
+.taskCenter {
+  width: min(760px, 100%);
+  margin: 0 auto;
+}
+
+.toolTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 16px;
+  animation: panelRise 560ms ease both;
+}
+
+.toolTabs button {
+  min-height: 52px;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #c8fce8;
+  background: rgba(9, 24, 20, 0.62);
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.toolTabs button.active {
+  color: #f4fffb;
+  border-color: rgba(139, 255, 215, 0.72);
+  background: linear-gradient(135deg, rgba(10, 191, 138, 0.92), rgba(20, 94, 120, 0.88));
+  box-shadow: inset 0 0 24px rgba(255, 255, 255, 0.06), 0 0 28px rgba(55, 222, 190, 0.16);
+}
+
+.taskStage {
+  display: grid;
+  place-items: center;
+}
+
+.taskPanel {
+  width: min(660px, 100%);
+  min-height: 520px;
+}
+
 .secondaryGrid {
   display: grid;
-  gap: 16px;
-}
-
-.workflowGrid {
-  grid-template-columns: minmax(0, 0.95fr) minmax(380px, 1.15fr);
-  align-items: stretch;
-}
-
-.secondaryGrid {
   grid-template-columns: minmax(0, 1fr) minmax(340px, 0.82fr);
+  gap: 16px;
   margin-top: 16px;
 }
 
@@ -130,36 +170,49 @@ h2,
   animation: panelRise 520ms ease both;
 }
 
+.tokenizePanel,
 .recoverPanel {
-  border-color: rgba(102, 203, 255, 0.48);
-  background:
-    linear-gradient(135deg, rgba(9, 29, 32, 0.94), rgba(7, 18, 14, 0.86)),
-    rgba(7, 18, 14, 0.82);
   position: relative;
   overflow: hidden;
-  animation-delay: 90ms;
 }
 
+.tokenizePanel {
+  border-color: rgba(96, 255, 197, 0.46);
+  background: linear-gradient(135deg, rgba(8, 34, 27, 0.94), rgba(7, 18, 14, 0.86));
+}
+
+.recoverPanel {
+  border-color: rgba(102, 203, 255, 0.48);
+  background: linear-gradient(135deg, rgba(9, 29, 32, 0.94), rgba(7, 18, 14, 0.86));
+}
+
+.tokenizePanel::before,
 .recoverPanel::before {
   content: "";
   position: absolute;
   inset: -1px;
   border-radius: 8px;
   pointer-events: none;
-  background: linear-gradient(120deg, transparent 0%, rgba(120, 218, 255, 0.16) 42%, transparent 64%);
   transform: translateX(-110%);
   animation: scanPass 4.8s ease-in-out infinite;
 }
 
+.tokenizePanel::before {
+  background: linear-gradient(120deg, transparent 0%, rgba(99, 255, 200, 0.15) 42%, transparent 64%);
+}
+
+.recoverPanel::before {
+  background: linear-gradient(120deg, transparent 0%, rgba(120, 218, 255, 0.16) 42%, transparent 64%);
+}
+
 h2 {
   margin: 0 0 16px;
-  font-size: 1.08rem;
+  font-size: 1.2rem;
   color: #99ffe0;
 }
 
 .recoverPanel h2 {
   color: #9ddfff;
-  font-size: 1.2rem;
 }
 
 .drop {
@@ -177,12 +230,22 @@ h2 {
 
 .largeDrop {
   min-height: 214px;
+  box-shadow: inset 0 0 42px rgba(61, 203, 255, 0.08);
+  animation: quietPulse 2.8s ease-in-out infinite;
+}
+
+.tokenizeDrop {
+  border-color: rgba(108, 255, 205, 0.55);
+  background:
+    linear-gradient(180deg, rgba(10, 48, 35, 0.74), rgba(8, 20, 16, 0.9)),
+    repeating-linear-gradient(135deg, rgba(92, 255, 198, 0.10), rgba(92, 255, 198, 0.10) 10px, rgba(91, 207, 255, 0.04) 10px, rgba(91, 207, 255, 0.04) 20px);
+}
+
+.recoverDrop {
   border-color: rgba(105, 206, 255, 0.55);
   background:
     linear-gradient(180deg, rgba(9, 42, 48, 0.74), rgba(8, 20, 16, 0.9)),
     repeating-linear-gradient(135deg, rgba(80, 190, 255, 0.10), rgba(80, 190, 255, 0.10) 10px, rgba(99, 255, 200, 0.05) 10px, rgba(99, 255, 200, 0.05) 20px);
-  box-shadow: inset 0 0 42px rgba(61, 203, 255, 0.08);
-  animation: quietPulse 2.8s ease-in-out infinite;
 }
 
 .drop input {
@@ -198,7 +261,8 @@ h2 {
 
 .segmented button,
 .iconButton,
-.primary {
+.primary,
+.secondaryAction {
   min-height: 42px;
   border: 1px solid rgba(101, 255, 197, 0.28);
   border-radius: 8px;
@@ -217,35 +281,25 @@ h2 {
   border-color: rgba(129, 255, 213, 0.78);
 }
 
-.recoverAction {
+.taskAction {
   min-height: 50px;
   margin-top: 14px;
+}
+
+.recoverAction {
   background: linear-gradient(135deg, #148fb8, #0d5a66);
   border-color: rgba(129, 224, 255, 0.82);
 }
 
 .secondaryAction {
   width: 100%;
-  min-height: 42px;
-  display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 10px;
-  border: 1px solid rgba(101, 255, 197, 0.28);
-  border-radius: 8px;
-  color: #e9fff7;
-  background: rgba(20, 42, 34, 0.9);
-  cursor: pointer;
   margin-bottom: 12px;
 }
 
-.secondaryAction:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .segmented button:disabled,
-.primary:disabled {
+.primary:disabled,
+.secondaryAction:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -273,6 +327,10 @@ textarea {
   min-height: 92px;
   resize: vertical;
   margin-bottom: 12px;
+}
+
+.privateShareBlock textarea {
+  min-height: 120px;
 }
 
 .primary {
@@ -311,49 +369,6 @@ textarea {
   background: repeating-linear-gradient(135deg, rgba(19, 48, 38, 0.85), rgba(19, 48, 38, 0.85) 12px, rgba(8, 20, 16, 0.85) 12px, rgba(8, 20, 16, 0.85) 24px);
 }
 
-.privateShareBlock textarea {
-  min-height: 142px;
-}
-
-.toast {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  max-width: min(420px, calc(100% - 36px));
-  padding: 12px 16px;
-  border-radius: 8px;
-  border: 1px solid rgba(132, 255, 212, 0.42);
-  background: rgba(8, 24, 18, 0.96);
-  color: #e8fff7;
-  animation: toastIn 240ms ease both;
-}
-
-@media (max-width: 860px) {
-  .shell {
-    width: min(100% - 20px, 1180px);
-    padding-top: 10px;
-  }
-
-  .topbar,
-  .statusBand {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .workflowGrid,
-  .secondaryGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .statusBand strong {
-    max-width: 86vw;
-  }
-
-  .largeDrop {
-    min-height: 168px;
-  }
-}
-
 .metricList {
   display: grid;
   gap: 12px;
@@ -375,28 +390,43 @@ textarea {
   white-space: nowrap;
 }
 
+.toast {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  max-width: min(420px, calc(100% - 36px));
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(132, 255, 212, 0.42);
+  background: rgba(8, 24, 18, 0.96);
+  color: #e8fff7;
+  animation: toastIn 240ms ease both;
+}
+
 button,
 .drop,
 .primary,
-.secondaryAction {
+.secondaryAction,
+.toolTabs button {
   transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
 }
 
 button:hover:not(:disabled),
 .drop:hover,
 .primary:hover:not(:disabled),
-.secondaryAction:hover:not(:disabled) {
+.secondaryAction:hover:not(:disabled),
+.toolTabs button:hover {
   transform: translateY(-1px);
   border-color: rgba(150, 255, 221, 0.66);
   box-shadow: 0 0 22px rgba(74, 255, 190, 0.14);
 }
 
-@keyframes ambientShift {
+@keyframes gridDrift {
   from {
-    background-position: 0% 0%, 100% 0%, 0 0;
+    background-position: 0 0, 0 0, 0 0;
   }
   to {
-    background-position: 18% 8%, 84% 18%, 0 0;
+    background-position: 0 0, 128px 0, 0 128px;
   }
 }
 
@@ -437,6 +467,39 @@ button:hover:not(:disabled),
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (max-width: 860px) {
+  .shell {
+    width: min(100% - 20px, 1180px);
+    padding-top: 10px;
+  }
+
+  .topbar,
+  .statusBand {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .taskCenter {
+    width: 100%;
+  }
+
+  .taskPanel {
+    min-height: auto;
+  }
+
+  .secondaryGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .statusBand strong {
+    max-width: 86vw;
+  }
+
+  .largeDrop {
+    min-height: 168px;
   }
 }
 

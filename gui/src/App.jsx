@@ -24,6 +24,7 @@ const kcConfig = {
   realm: import.meta.env.VITE_KEYCLOAK_REALM || 'kryptok',
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'kryptok-gui',
 };
+const appRedirectUri = `${window.location.origin}/gui/`;
 
 function profileFromToken(kc) {
   const parsed = kc.tokenParsed || {};
@@ -37,6 +38,7 @@ function profileFromToken(kc) {
 function App() {
   const kcRef = useRef(null);
   const [auth, setAuth] = useState({ ready: false, authenticated: false, token: null, profile: null });
+  const [activeTask, setActiveTask] = useState('tokenize');
   const [mode, setMode] = useState('anonimo');
   const [ttlValue, setTtlValue] = useState(1);
   const [ttlUnit, setTtlUnit] = useState('hours');
@@ -79,7 +81,7 @@ function App() {
       kc.updateToken(30).then(() => publish(Boolean(kc.authenticated))).catch(() => publish(false));
     };
 
-    kc.init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false }).then((authenticated) => {
+    kc.init({ pkceMethod: 'S256', checkLoginIframe: false }).then((authenticated) => {
       publish(authenticated);
     }).catch(() => setAuth({ ready: true, authenticated: false, token: null, profile: null }));
 
@@ -106,11 +108,11 @@ function App() {
   }, [auth.token]);
 
   async function login() {
-    await kcRef.current?.login({ redirectUri: window.location.origin });
+    await kcRef.current?.login({ redirectUri: appRedirectUri });
   }
 
   async function logout() {
-    await kcRef.current?.logout({ redirectUri: window.location.origin });
+    await kcRef.current?.logout({ redirectUri: appRedirectUri });
   }
 
   async function refreshStatus(id = opId) {
@@ -199,6 +201,7 @@ function App() {
 
   const status = tx?.state || 'Idle';
   const username = auth.profile?.username || auth.profile?.email || 'session';
+  const isTokenize = activeTask === 'tokenize';
 
   return (
     <main className="shell">
@@ -236,52 +239,65 @@ function App() {
         <button className="iconButton" onClick={() => refreshStatus()} title="Refresh"><RefreshCw size={18} /></button>
       </section>
 
-      <section className="workflowGrid">
-        <form className="panel tokenizePanel" onSubmit={submitUpload}>
-          <h2><FileKey2 size={20} />Tokenizar</h2>
-          <label className="fieldLabel">Archivo</label>
-          <label className="drop">
-            <Upload size={28} />
-            <input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-            <span>{file?.name || 'Seleccionar archivo'}</span>
-          </label>
-          <label className="fieldLabel">Modo</label>
-          <div className="segmented">
-            <button type="button" className={mode === 'anonimo' ? 'active' : ''} onClick={() => setMode('anonimo')}>Anonimo</button>
-            <button type="button" className={mode === 'private' ? 'active' : ''} onClick={() => setMode('private')} disabled={!auth.authenticated}><Lock size={15} />Privado</button>
-          </div>
-          <label className="fieldLabel">TTL</label>
-          <div className="row">
-            <input type="number" min="1" value={ttlValue} onChange={(e) => setTtlValue(e.target.value)} />
-            <select value={ttlUnit} onChange={(e) => setTtlUnit(e.target.value)}>
-              <option value="seconds">seconds</option>
-              <option value="minutes">minutes</option>
-              <option value="hours">hours</option>
-              <option value="days">days</option>
-            </select>
-          </div>
-          {mode === 'private' && (
-            <div className="privateShareBlock">
-              <label className="fieldLabel">Compartir</label>
-              <textarea value={allowed} onChange={(e) => setAllowed(e.target.value)} placeholder="alice, bob, user-sub" />
-              {opId && (
-                <button type="button" className="secondaryAction" disabled={!auth.authenticated} onClick={saveShares}><Share2 size={18} />Guardar permisos</button>
-              )}
-            </div>
-          )}
-          <button className="primary" disabled={busy || !file}><KeyRound size={18} />Tokenizar</button>
-        </form>
+      <section className="taskCenter">
+        <div className="toolTabs" role="tablist" aria-label="Kryptok workflows">
+          <button type="button" className={isTokenize ? 'active' : ''} onClick={() => setActiveTask('tokenize')} role="tab" aria-selected={isTokenize}>
+            <FileKey2 size={18} />Tokenizar
+          </button>
+          <button type="button" className={!isTokenize ? 'active' : ''} onClick={() => setActiveTask('recover')} role="tab" aria-selected={!isTokenize}>
+            <ImageUp size={18} />Destokenizar
+          </button>
+        </div>
 
-        <form className="panel recoverPanel" onSubmit={recover}>
-          <h2><ImageUp size={20} />Destokenizar</h2>
-          <label className="fieldLabel">Imagen token</label>
-          <label className="drop largeDrop">
-            <ImageUp size={42} />
-            <input type="file" accept="image/*" onChange={(e) => setRecoverFile(e.target.files?.[0] || null)} />
-            <span>{recoverFile?.name || 'Seleccionar imagen'}</span>
-          </label>
-          <button className="primary recoverAction" disabled={busy || !recoverFile}><Download size={18} />Destokenizar</button>
-        </form>
+        <div className="taskStage">
+          {isTokenize ? (
+            <form className="panel taskPanel tokenizePanel" onSubmit={submitUpload}>
+              <h2><FileKey2 size={20} />Tokenizar</h2>
+              <label className="fieldLabel">Archivo</label>
+              <label className="drop largeDrop tokenizeDrop">
+                <Upload size={42} />
+                <input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+                <span>{file?.name || 'Seleccionar archivo'}</span>
+              </label>
+              <label className="fieldLabel">Modo</label>
+              <div className="segmented">
+                <button type="button" className={mode === 'anonimo' ? 'active' : ''} onClick={() => setMode('anonimo')}>Anonimo</button>
+                <button type="button" className={mode === 'private' ? 'active' : ''} onClick={() => setMode('private')} disabled={!auth.authenticated}><Lock size={15} />Privado</button>
+              </div>
+              <label className="fieldLabel">TTL</label>
+              <div className="row">
+                <input type="number" min="1" value={ttlValue} onChange={(e) => setTtlValue(e.target.value)} />
+                <select value={ttlUnit} onChange={(e) => setTtlUnit(e.target.value)}>
+                  <option value="seconds">seconds</option>
+                  <option value="minutes">minutes</option>
+                  <option value="hours">hours</option>
+                  <option value="days">days</option>
+                </select>
+              </div>
+              {mode === 'private' && (
+                <div className="privateShareBlock">
+                  <label className="fieldLabel">Compartir</label>
+                  <textarea value={allowed} onChange={(e) => setAllowed(e.target.value)} placeholder="alice, bob, user-sub" />
+                  {opId && (
+                    <button type="button" className="secondaryAction" disabled={!auth.authenticated} onClick={saveShares}><Share2 size={18} />Guardar permisos</button>
+                  )}
+                </div>
+              )}
+              <button className="primary taskAction" disabled={busy || !file}><KeyRound size={18} />Tokenizar</button>
+            </form>
+          ) : (
+            <form className="panel taskPanel recoverPanel" onSubmit={recover}>
+              <h2><ImageUp size={20} />Destokenizar</h2>
+              <label className="fieldLabel">Imagen token</label>
+              <label className="drop largeDrop recoverDrop">
+                <ImageUp size={42} />
+                <input type="file" accept="image/*" onChange={(e) => setRecoverFile(e.target.files?.[0] || null)} />
+                <span>{recoverFile?.name || 'Seleccionar imagen'}</span>
+              </label>
+              <button className="primary taskAction recoverAction" disabled={busy || !recoverFile}><Download size={18} />Destokenizar</button>
+            </form>
+          )}
+        </div>
       </section>
 
       <section className="secondaryGrid">

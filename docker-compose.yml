@@ -2,10 +2,11 @@ services:
   kryptok-keycloak:
     image: quay.io/keycloak/keycloak:25.0.6
     container_name: kryptok-keycloak
-    command: ["start-dev", "--import-realm"]
+    command: ["start-dev", "--import-realm", "--proxy-headers", "xforwarded", "--hostname-strict=false"]
     environment:
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HTTP_ENABLED: "true"
     ports:
       - "8081:8080"
     volumes:
@@ -59,6 +60,17 @@ services:
     ports:
       - "${GUI_PORT:-3000}:80"
     depends_on:
+      - kryptok-api
+      - kryptok-keycloak
+
+  kryptok-edge:
+    build:
+      context: ./edge
+    container_name: kryptok-edge
+    ports:
+      - "${EDGE_PORT:-8088}:8088"
+    depends_on:
+      - kryptok-gui
       - kryptok-api
       - kryptok-keycloak
 
