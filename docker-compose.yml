@@ -1,0 +1,64 @@
+services:
+  kryptok-keycloak:
+    image: quay.io/keycloak/keycloak:25.0.6
+    container_name: kryptok-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+
+  kryptok-api:
+    build:
+      context: ./api
+    container_name: kryptok-api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      KEYCLOAK_JWKS_URL: ${KEYCLOAK_JWKS_URL:-http://kryptok-keycloak:8080/realms/kryptok/protocol/openid-connect/certs}
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8081/realms/kryptok}
+      KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE-}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      - kryptok-keycloak
+
+  kryptok-tokenizer:
+    build:
+      context: ./tokenizer
+    container_name: kryptok-tokenizer
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      - kryptok-api
+
+  kryptok-stego:
+    build:
+      context: ./stego
+    container_name: kryptok-stego
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      - kryptok-api
+
+  kryptok-gui:
+    build:
+      context: ./gui
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080}
+        VITE_KEYCLOAK_URL: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8081}
+        VITE_KEYCLOAK_REALM: ${KEYCLOAK_REALM:-kryptok}
+        VITE_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-kryptok-gui}
+    container_name: kryptok-gui
+    ports:
+      - "${GUI_PORT:-3000}:80"
+    depends_on:
+      - kryptok-api
+      - kryptok-keycloak
+

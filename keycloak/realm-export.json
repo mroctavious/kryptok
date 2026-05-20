@@ -1,0 +1,62 @@
+{
+  "realm": "kryptok",
+  "enabled": true,
+  "displayName": "Kryptok",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "clients": [
+    {
+      "clientId": "kryptok-gui",
+      "name": "Kryptok GUI",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "email": "alice@kryptok.local",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Kryptok",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Kryptok123!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "bob",
+      "email": "bob@kryptok.local",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Kryptok",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Kryptok123!",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
+

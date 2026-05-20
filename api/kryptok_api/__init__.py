@@ -1,0 +1,2 @@
+"""Kryptok API service."""
+
